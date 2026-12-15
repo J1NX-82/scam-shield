@@ -6,6 +6,7 @@ Run:  python bot.py   (needs TELEGRAM_BOT_TOKEN and Claude credentials, see READ
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import html
 import logging
 import os
@@ -219,9 +220,22 @@ def main() -> None:
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_photo))
     app.add_handler(MessageHandler(filters.VOICE | filters.AUDIO, on_voice))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
-    log.info("Scam Shield is running in %s mode. Press Ctrl+C to stop.",
-             "FREE (rules only)" if MODE == "free" else "AI (Claude)")
-    app.run_polling(allowed_updates=Update.ALL_TYPES)
+    mode_name = "FREE (rules only)" if MODE == "free" else "AI (Claude)"
+
+    # Webhook mode for hosting: Telegram pushes each message to our HTTPS URL, which also
+    # wakes a sleeping free-tier server. Render sets RENDER_EXTERNAL_URL automatically;
+    # on other hosts set WEBHOOK_URL to the public https:// address.
+    public_url = (os.getenv("WEBHOOK_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").rstrip("/")
+    if public_url:
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        path, secret = f"tg-{digest[:24]}", digest[24:56]  # unguessable path + Telegram secret header
+        port = int(os.getenv("PORT", "10000"))
+        log.info("Scam Shield (%s) listening for Telegram webhooks on port %s", mode_name, port)
+        app.run_webhook(listen="0.0.0.0", port=port, url_path=path, webhook_url=f"{public_url}/{path}",
+                        secret_token=secret, allowed_updates=Update.ALL_TYPES)
+    else:
+        log.info("Scam Shield is running in %s mode. Press Ctrl+C to stop.", mode_name)
+        app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
 if __name__ == "__main__":

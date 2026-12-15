@@ -103,7 +103,7 @@ python check.py --rules-only "message"    # offline, free
 ## Tests and evaluation
 
 ```powershell
-pytest -q                              # 16 offline tests, no API key needed
+pytest -q                              # offline tests, no API key needed
 python eval/run_eval.py --rules-only   # free baseline
 python eval/run_eval.py                # full system: 50 Claude calls (costs a few cents)
 ```
@@ -114,9 +114,22 @@ Current offline rule baseline on the 50-example set (30 scams, 20 genuine messag
 
 > **Honest caveat:** the test messages were written for this project, and the rules were tuned while looking at them, so the rule baseline is optimistic. To make the numbers mean something, add real scam messages you or your family have received (remove personal details) and genuine messages that look scary (bank alerts, OTPs). Aim for 200+ and keep part of it unseen while tuning.
 
-## Deploy (free or cheap)
+## Run it 24/7 for free (Render)
 
-The bot uses long polling, so any always-on box works: Railway, Render (background worker), Fly.io, a ₹300/month VPS, or an old laptop. Set `TELEGRAM_BOT_TOKEN` and `ANTHROPIC_API_KEY` as environment variables and run `python bot.py`. Mount a volume if you want `scamshield.db` to survive restarts.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/J1NX-82/scam-shield)
+
+1. Click the button above and sign in to Render with GitHub.
+2. Paste your `TELEGRAM_BOT_TOKEN`. Leave `ANTHROPIC_API_KEY` empty for free mode.
+3. Click **Deploy**. When the log says `listening for Telegram webhooks`, message your bot.
+4. **Stop any copy running on your PC.** Two copies with the same token conflict.
+
+On a host, the bot uses **webhooks** instead of polling: Telegram delivers each message to the bot's HTTPS address. The free plan sleeps after 15 minutes without traffic, and an incoming message wakes it up. So:
+
+- After a quiet spell, the **first reply takes about a minute**. Later replies are instant.
+- The free plan **loses local files when it sleeps**, so the SQLite data (family links, `/language` choices, stats, scam indicators) resets. Scam checking itself is unaffected.
+- Don't use "keep-alive" pingers to stop it sleeping. Render discourages that on the free plan.
+
+Other hosts: set `WEBHOOK_URL` to the public `https://` address and `PORT` to the port the host gives you. Without `WEBHOOK_URL`, the bot uses polling, which is what you want on your own PC.
 
 ## Configuration
 
@@ -125,6 +138,7 @@ The bot uses long polling, so any always-on box works: Railway, Render (backgrou
 | `SCAMSHIELD_MODEL` | `claude-opus-5-5` | Any Claude model ID |
 | `SCAMSHIELD_EFFORT` | `low` | `low`, `medium` or `high`: more thinking costs more and is slower |
 | `SCAMSHIELD_DB` | `scamshield.db` | SQLite file |
+| `WEBHOOK_URL` | (unset) | Public https URL to use webhooks; Render sets `RENDER_EXTERNAL_URL` automatically |
 | `WHISPER_MODEL` | `small` | `base` is faster, `medium` is more accurate |
 
 ## Roadmap

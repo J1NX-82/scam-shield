@@ -1,0 +1,15 @@
+# One-click deploy on Render's free plan: https://render.com/deploy?repo=https://github.com/J1NX-82/scam-shield
+services:
+  - type: web
+    name: scam-shield
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false          # Render asks you to paste it during setup
+      - key: ANTHROPIC_API_KEY
+        sync: false          # leave empty for free mode
+      - key: PYTHON_VERSION
+        value: 3.13.5

@@ -130,3 +130,15 @@ def test_store_family_and_indicators(tmp_path):
     rows = s.known_indicators(["taskpay.reward@ybl"])
     assert rows and rows[0]["reports"] == 2
     assert s.stats()["by_verdict"]["scam"] == 2
+
+
+def test_free_mode_english_and_hindi():
+    from scamshield.free import FreeAnalyzer, analyze_free
+    a = analyze_free("Install AnyDesk and share the 9 digit code to get your refund")
+    assert a.verdict == "scam" and a.reply_language == "English" and a.reasons
+    h = analyze_free("प्रिय उपभोक्ता, आज रात 9:30 बजे आपकी बिजली काट दी जाएगी। तुरंत संपर्क करें 9000012346")
+    assert h.verdict in ("scam", "suspicious") and h.reply_language == "Hindi"
+    assert "बिजली" in " ".join(h.reasons)
+    ok = asyncio.run(FreeAnalyzer().check(text="Beta kal dinner pe aa rahe ho na?"))
+    assert ok.verdict == "safe"
+    assert format_reply(a)  # formats without error

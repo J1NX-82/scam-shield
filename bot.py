@@ -22,6 +22,7 @@ from telegram.ext import (  # noqa: E402
 
 from scamshield import voice  # noqa: E402
 from scamshield.analyzer import Analyzer  # noqa: E402
+from scamshield.free import FreeAnalyzer  # noqa: E402
 from scamshield.formatter import format_guardian_alert, format_reply  # noqa: E402
 from scamshield.storage import Store  # noqa: E402
 
@@ -38,7 +39,16 @@ LANGUAGES = {
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 
 store = Store(os.getenv("SCAMSHIELD_DB", "scamshield.db"))
-analyzer = Analyzer()
+
+def _pick_mode() -> str:
+    mode = os.getenv("SCAMSHIELD_MODE", "").strip().lower()
+    if mode in ("free", "ai"):
+        return mode
+    return "ai" if os.getenv("ANTHROPIC_API_KEY") else "free"
+
+
+MODE = _pick_mode()
+analyzer = Analyzer() if MODE == "ai" else FreeAnalyzer()
 
 WELCOME = (
     "🛡️ <b>Scam Shield</b>\n\n"
@@ -156,6 +166,14 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     msg = update.message
+    if MODE == "free":
+        if msg.caption:
+            await _run_check(update, context, "text", text=msg.caption, source="screenshot caption")
+        else:
+            await msg.reply_text("I can't read screenshots in free mode yet. Please copy and paste the "
+                                 "message text, or type what it says.\n\nफ्री मोड में मैं फ़ोटो नहीं पढ़ सकता। "
+                                 "कृपया मैसेज का टेक्स्ट कॉपी करके भेजें।")
+        return
     if msg.photo:
         tg_file = await msg.photo[-1].get_file()  # largest size
         media_type = "image/jpeg"
@@ -201,7 +219,8 @@ def main() -> None:
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_photo))
     app.add_handler(MessageHandler(filters.VOICE | filters.AUDIO, on_voice))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
-    log.info("Scam Shield is running. Press Ctrl+C to stop.")
+    log.info("Scam Shield is running in %s mode. Press Ctrl+C to stop.",
+             "FREE (rules only)" if MODE == "free" else "AI (Claude)")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 

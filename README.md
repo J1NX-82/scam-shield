@@ -36,6 +36,21 @@ Digital fraud in India ("digital arrest" calls, fake KYC and electricity SMS, UP
 - **Privacy by default.** Message text is not stored, only the verdict and the scam indicators.
 - **Measured.** A labelled test set and an evaluation script ([eval/](eval/)) report precision and recall.
 
+## Free mode vs AI mode
+
+Scam Shield runs **free with no API key**. Leave `ANTHROPIC_API_KEY` empty and the bot uses the rule engine alone.
+
+| | Free mode | AI mode (Claude) |
+|---|---|---|
+| Cost | ₹0, runs fully on your machine | Pay per use (a fraction of a rupee per check) |
+| Text messages, links, UPI IDs | ✅ | ✅ |
+| Voice notes (with `faster-whisper`) | ✅ | ✅ |
+| Screenshots | ❌ asks the user to paste the text | ✅ reads the image |
+| Reply language | English or Hindi | Same as the message (10+ Indian languages) |
+| New or unusual scam wording | Can miss it | Understands it |
+
+The mode is picked automatically: AI if `ANTHROPIC_API_KEY` is set, free otherwise. Force one with `SCAMSHIELD_MODE=free` or `SCAMSHIELD_MODE=ai`.
+
 ## How it works
 
 ```
@@ -63,9 +78,9 @@ You need Python 3.10+.
 
 2. **Create your Telegram bot.** In Telegram, message **@BotFather** and send `/newbot`. Pick a name, and it gives you a token.
 
-3. **Claude credentials.** Easiest: install the Anthropic CLI and run `ant auth login` once, which signs in through the browser with no key to paste. Or create an API key at https://platform.claude.com.
+3. **(Optional) Claude credentials for AI mode.** Skip this to run in free mode. Easiest: install the Anthropic CLI and run `ant auth login` once, which signs in through the browser with no key to paste. Or create an API key at https://platform.claude.com.
 
-4. **Configure.** Copy `.env.example` to `.env` and fill in `TELEGRAM_BOT_TOKEN` (and `ANTHROPIC_API_KEY` if you're not using `ant auth login`).
+4. **Configure.** Copy `.env.example` to `.env` and fill in `TELEGRAM_BOT_TOKEN`. Add `ANTHROPIC_API_KEY` only for AI mode.
 
 5. **Run**
 
@@ -88,7 +103,7 @@ python check.py --rules-only "message"    # offline, free
 ## Tests and evaluation
 
 ```powershell
-pytest -q                              # 15 offline tests, no API key needed
+pytest -q                              # 16 offline tests, no API key needed
 python eval/run_eval.py --rules-only   # free baseline
 python eval/run_eval.py                # full system: 50 Claude calls (costs a few cents)
 ```
